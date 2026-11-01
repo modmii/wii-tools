@@ -18,7 +18,8 @@ static void i4(int w, int h, int o, char *name)
 	fprintf(out, "P6 %d %d 255\n", w, h);
 
 	for (y = 0; y < h; y++)
-		for (x = 0; x < w; x++) {
+		for (x = 0; x < w; x++)
+		{
 			u8 pix[3];
 			u16 raw;
 			int x0, x1, y0, y1, off;
@@ -28,9 +29,9 @@ static void i4(int w, int h, int o, char *name)
 			x1 = x >> 3;
 			y0 = y & 7;
 			y1 = y >> 3;
-			off = x0 + 8*y0 + 64*x1 + 8*ww*y1;
+			off = x0 + 8 * y0 + 64 * x1 + 8 * ww * y1;
 
-			raw = buf[o + off/2];
+			raw = buf[o + off / 2];
 			if ((x0 & 1) == 0)
 				raw >>= 4;
 			else
@@ -56,7 +57,8 @@ static void i8(int w, int h, int o, char *name)
 	fprintf(out, "P6 %d %d 255\n", w, h);
 
 	for (y = 0; y < h; y++)
-		for (x = 0; x < w; x++) {
+		for (x = 0; x < w; x++)
+		{
 			u8 pix[3];
 			u16 raw;
 			int x0, x1, y0, y1, off;
@@ -66,7 +68,7 @@ static void i8(int w, int h, int o, char *name)
 			x1 = x >> 3;
 			y0 = y & 3;
 			y1 = y >> 2;
-			off = x0 + 8*y0 + 32*x1 + 4*ww*y1;
+			off = x0 + 8 * y0 + 32 * x1 + 4 * ww * y1;
 
 			raw = buf[o + off];
 
@@ -90,7 +92,8 @@ static void ia4(int w, int h, int o, char *name)
 	fprintf(out, "P6 %d %d 255\n", w, h);
 
 	for (y = 0; y < h; y++)
-		for (x = 0; x < w; x++) {
+		for (x = 0; x < w; x++)
+		{
 			u8 pix[3];
 			u16 raw;
 			int x0, x1, y0, y1, off;
@@ -100,7 +103,7 @@ static void ia4(int w, int h, int o, char *name)
 			x1 = x >> 3;
 			y0 = y & 3;
 			y1 = y >> 2;
-			off = x0 + 8*y0 + 32*x1 + 4*ww*y1;
+			off = x0 + 8 * y0 + 32 * x1 + 4 * ww * y1;
 
 			raw = buf[o + off];
 
@@ -127,7 +130,8 @@ static void rgb5a3(int w, int h, int o, char *name)
 	fprintf(out, "P6 %d %d 255\n", w, h);
 
 	for (y = 0; y < h; y++)
-		for (x = 0; x < w; x++) {
+		for (x = 0; x < w; x++)
+		{
 			u8 pix[3];
 			u16 raw;
 			int x0, x1, y0, y1, off;
@@ -137,19 +141,22 @@ static void rgb5a3(int w, int h, int o, char *name)
 			x1 = x >> 2;
 			y0 = y & 3;
 			y1 = y >> 2;
-			off = x0 + 4*y0 + 16*x1 + 4*ww*y1;
+			off = x0 + 4 * y0 + 16 * x1 + 4 * ww * y1;
 
-			raw = buf[o + 2*off] << 8;
-			raw |= buf[o + 2*off + 1];
+			raw = buf[o + 2 * off] << 8;
+			raw |= buf[o + 2 * off + 1];
 
 			// RGB5A3
-			if (raw & 0x8000) {
+			if (raw & 0x8000)
+			{
 				pix[0] = (raw >> 7) & 0xf8;
 				pix[1] = (raw >> 2) & 0xf8;
 				pix[2] = (raw << 3) & 0xf8;
-			} else {
+			}
+			else
+			{
 				pix[0] = (raw >> 4) & 0xf0;
-				pix[1] =  raw       & 0xf0;
+				pix[1] = raw & 0xf0;
 				pix[2] = (raw << 4) & 0xf0;
 			}
 
@@ -166,17 +173,17 @@ static u16 avg(u16 w0, u16 w1, u16 c0, u16 c1)
 
 	a0 = c0 >> 11;
 	a1 = c1 >> 11;
-	a = (w0*a0 + w1*a1) / (w0 + w1);
+	a = (w0 * a0 + w1 * a1) / (w0 + w1);
 	c = a << 11;
 
 	a0 = (c0 >> 5) & 63;
 	a1 = (c1 >> 5) & 63;
-	a = (w0*a0 + w1*a1) / (w0 + w1);
+	a = (w0 * a0 + w1 * a1) / (w0 + w1);
 	c |= a << 5;
 
 	a0 = c0 & 31;
 	a1 = c1 & 31;
-	a = (w0*a0 + w1*a1) / (w0 + w1);
+	a = (w0 * a0 + w1 * a1) / (w0 + w1);
 	c |= a;
 
 	return c;
@@ -192,7 +199,8 @@ static void cmp(int w, int h, int o, char *name)
 	fprintf(out, "P6 %d %d 255\n", w, h);
 
 	for (y = 0; y < h; y++)
-		for (x = 0; x < w; x++) {
+		for (x = 0; x < w; x++)
+		{
 			u8 pix[3];
 			u16 raw;
 			u16 c[4];
@@ -207,21 +215,24 @@ static void cmp(int w, int h, int o, char *name)
 			y0 = y & 3;
 			y1 = (y >> 2) & 1;
 			y2 = y >> 3;
-			off = 8*x1 + 16*y1 + 32*x2 + 4*ww*y2;
+			off = 8 * x1 + 16 * y1 + 32 * x2 + 4 * ww * y2;
 
 			c[0] = be16(buf + o + off);
 			c[1] = be16(buf + o + off + 2);
-			if (c[0] > c[1]) {
+			if (c[0] > c[1])
+			{
 				c[2] = avg(2, 1, c[0], c[1]);
 				c[3] = avg(1, 2, c[0], c[1]);
-			} else {
+			}
+			else
+			{
 				c[2] = avg(1, 1, c[0], c[1]);
 				c[3] = 0;
 			}
 
 			px = be32(buf + o + off + 4);
-			ix = x0 + 4*y0;
-			raw = c[(px >> (30 - 2*ix)) & 3];
+			ix = x0 + 4 * y0;
+			raw = c[(px >> (30 - 2 * ix)) & 3];
 
 			pix[0] = (raw >> 8) & 0xf8;
 			pix[1] = (raw >> 3) & 0xf8;
@@ -238,7 +249,15 @@ int main(int argc, char **argv)
 	FILE *in;
 	u16 w, h, o, t;
 
+	if (argc != 3)
+	{
+		fprintf(stderr, "Usage: %s <tpl file> <ppm file>\n", program_name(argv[0]));
+		return 1;
+	}
+
 	in = fopen(argv[1], "rb");
+	if (in == 0)
+		fatal("open %s", argv[1]);
 	fread(buf, 1, sizeof buf, in);
 	fclose(in);
 
@@ -247,10 +266,11 @@ int main(int argc, char **argv)
 	t = be32(buf + 0x18);
 	o = be32(buf + 0x1c);
 
-fprintf(stderr, "type %02x -- %s\n", t, argv[1]);
+	fprintf(stderr, "type %02x -- %s\n", t, argv[1]);
 
 	// XXX: check more header stuff here
-	switch (t) {
+	switch (t)
+	{
 	case 0:
 		i4(w, h, o, argv[2]);
 		break;

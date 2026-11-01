@@ -4,10 +4,16 @@
 
 #include <string.h>
 #include <stdio.h>
+#ifdef _WIN32
+#include <windows.h>
+#include <wincrypt.h>
+#else
+#include <sys/random.h>
+#endif
 
 #include "tools.h"
 
-// y**2 + x*y = x**3 + x + b
+// y**2 + x*y = x**3 + x**2 + b
 static u8 ec_b[30] =
 	"\x00\x66\x64\x7e\xde\x6c\x33\x2c\x7f\x8c\x09\x23\xbb\x58\x21"
 	"\x3b\x33\x3b\x20\xe9\xce\x42\x81\xfe\x11\x5f\x7d\x8f\x90\xad";
@@ -73,7 +79,8 @@ static void elt_mul_x(u8 *d, u8 *a)
 	carry = a[0] & 1;
 
 	x = 0;
-	for (i = 0; i < 29; i++) {
+	for (i = 0; i < 29; i++)
+	{
 		y = a[i + 1];
 		d[i] = x ^ (y >> 7);
 		x = y << 1;
@@ -92,14 +99,16 @@ static void elt_mul(u8 *d, u8 *a, u8 *b)
 
 	i = 0;
 	mask = 1;
-	for (n = 0; n < 233; n++) {
+	for (n = 0; n < 233; n++)
+	{
 		elt_mul_x(d, d);
 
 		if ((a[i] & mask) != 0)
 			elt_add(d, d, b);
 
 		mask >>= 1;
-		if (mask == 0) {
+		if (mask == 0)
+		{
 			mask = 0x80;
 			i++;
 		}
@@ -113,9 +122,10 @@ static void elt_square_to_wide(u8 *d, u8 *a)
 {
 	u32 i;
 
-	for (i = 0; i < 30; i++) {
-		d[2*i] = square[a[i] >> 4];
-		d[2*i + 1] = square[a[i] & 15];
+	for (i = 0; i < 30; i++)
+	{
+		d[2 * i] = square[a[i] >> 4];
+		d[2 * i + 1] = square[a[i] & 15];
 	}
 }
 
@@ -124,7 +134,8 @@ static void wide_reduce(u8 *d)
 	u32 i;
 	u8 x;
 
-	for (i = 0; i < 30; i++) {
+	for (i = 0; i < 30; i++)
+	{
 		x = d[i];
 
 		d[i + 19] ^= x >> 7;
@@ -159,7 +170,8 @@ static void itoh_tsujii(u8 *d, u8 *a, u8 *b, u32 j)
 	u8 t[30];
 
 	elt_copy(t, a);
-	while (j--) {
+	while (j--)
+	{
 		elt_square(d, t);
 		elt_copy(t, d);
 	}
@@ -224,7 +236,8 @@ static void point_double(u8 *r, u8 *p)
 	rx = r;
 	ry = r + 30;
 
-	if (elt_is_zero(px)) {
+	if (elt_is_zero(px))
+	{
 		elt_zero(rx);
 		elt_zero(ry);
 
@@ -258,13 +271,15 @@ static void point_add(u8 *r, u8 *p, u8 *q)
 	rx = r;
 	ry = r + 30;
 
-	if (point_is_zero(p)) {
+	if (point_is_zero(p))
+	{
 		elt_copy(rx, qx);
 		elt_copy(ry, qy);
 		return;
 	}
 
-	if (point_is_zero(q)) {
+	if (point_is_zero(q))
+	{
 		elt_copy(rx, px);
 		elt_copy(ry, py);
 		return;
@@ -272,11 +287,13 @@ static void point_add(u8 *r, u8 *p, u8 *q)
 
 	elt_add(u, px, qx);
 
-	if (elt_is_zero(u)) {
+	if (elt_is_zero(u))
+	{
 		elt_add(u, py, qy);
 		if (elt_is_zero(u))
 			point_double(r, p);
-		else {
+		else
+		{
 			elt_zero(rx);
 			elt_zero(ry);
 		}
@@ -299,7 +316,7 @@ static void point_add(u8 *r, u8 *p, u8 *q)
 	elt_add(ry, s, rx);
 }
 
-static void point_mul(u8 *d, u8 *a, u8 *b)	// a is bignum
+static void point_mul(u8 *d, u8 *a, u8 *b) // a is bignum
 {
 	u32 i;
 	u8 mask;
@@ -308,11 +325,37 @@ static void point_mul(u8 *d, u8 *a, u8 *b)	// a is bignum
 	elt_zero(d + 30);
 
 	for (i = 0; i < 30; i++)
-		for (mask = 0x80; mask != 0; mask >>= 1) {
+		for (mask = 0x80; mask != 0; mask >>= 1)
+		{
 			point_double(d, d);
 			if ((a[i] & mask) != 0)
 				point_add(d, d, b);
 		}
+}
+
+static void random_bytes(void *buf, size_t len)
+{
+#ifdef _WIN32
+	HCRYPTPROV prov;
+
+	if (!CryptAcquireContextA(&prov, NULL, NULL, PROV_RSA_FULL,
+							  CRYPT_VERIFYCONTEXT | CRYPT_SILENT))
+		fatal("CryptAcquireContext");
+	if (!CryptGenRandom(prov, (DWORD)len, buf))
+		fatal("CryptGenRandom");
+	CryptReleaseContext(prov, 0);
+#else
+	u8 *p = buf;
+
+	while (len)
+	{
+		ssize_t n = getrandom(p, len, 0);
+		if (n <= 0)
+			fatal("getrandom");
+		p += n;
+		len -= n;
+	}
+#endif
 }
 
 void generate_ecdsa(u8 *R, u8 *S, u8 *k, u8 *hash)
@@ -322,25 +365,21 @@ void generate_ecdsa(u8 *R, u8 *S, u8 *k, u8 *hash)
 	u8 m[30];
 	u8 minv[30];
 	u8 mG[60];
-	FILE *fp;
 
 	elt_zero(e);
 	memcpy(e + 10, hash, 20);
 
-	fp = fopen("/dev/random", "rb");
-	if (fread(m, sizeof m, 1, fp) != 1)
-		fatal("reading random");
-	fclose(fp);
+	random_bytes(m, sizeof m);
 	m[0] = 0;
 
-	//	R = (mG).x
+	//R = (mG).x
 
 	point_mul(mG, m, ec_G);
 	elt_copy(R, mG);
 	if (bn_compare(R, ec_N, 30) >= 0)
 		bn_sub_modulus(R, ec_N, 30);
 
-	//	S = m**-1*(e + Rk) (mod N)
+	//S = m**-1*(e + Rk) (mod N)
 
 	elt_copy(kk, k);
 	if (bn_compare(kk, ec_N, 30) >= 0)

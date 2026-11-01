@@ -2,16 +2,16 @@
 // Licensed under the terms of the GNU GPL, version 2
 // http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
 
-#include "tools.h"
-
-#include <stddef.h>	// to accommodate certain broken versions of openssl
-#include <openssl/evp.h>
-#include <openssl/aes.h>
-#include <openssl/sha.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <sys/stat.h>
+
+#include "tools.h"
+#include "md5.h"
+#include "aes.h"
+#include "sha1.h"
 
 //
 // basic data types
@@ -56,49 +56,118 @@ void wbe64(u8 *p, u64 x)
 }
 
 //
+// filesystem
+//
+
+static const char *get_home_dir(void)
+{
+	const char *home;
+
+	home = getenv("HOME");
+	if (home)
+		return home;
+	return getenv("USERPROFILE");
+}
+
+int make_dir(const char *path)
+{
+#ifdef _WIN32
+	return mkdir(path);
+#else
+	return mkdir(path, 0777);
+#endif
+}
+
+#ifdef _WIN32
+const char *display_path(const char *path)
+{
+	static char buf[256];
+	u32 i;
+
+	for (i = 0; path[i] != 0 && i < sizeof buf - 1; i++)
+		buf[i] = (path[i] == '/') ? '\\' : path[i];
+	buf[i] = 0;
+
+	return buf;
+}
+#else
+const char *display_path(const char *path)
+{
+	return path;
+}
+#endif
+
+const char *program_name(const char *path)
+{
+	const char *base = path;
+	const char *p;
+
+	if (!path)
+		return path;
+
+	for (p = path; *p; p++)
+#ifdef _WIN32
+		if (*p == '/' || *p == '\\')
+#else
+		if (*p == '/')
+#endif
+			base = p + 1;
+
+	return base;
+}
+
+//
 // crypto
 //
 
 void md5(u8 *data, u32 len, u8 *hash)
 {
-	EVP_Q_digest(NULL, "MD5", NULL, data, len, hash, NULL);
+	struct MD5Context ctx;
+
+	MD5Init(&ctx);
+	MD5Update(&ctx, data, len);
+	MD5Final(hash, &ctx);
 }
 
 void sha(u8 *data, u32 len, u8 *hash)
 {
-	EVP_Q_digest(NULL, "SHA1", NULL, data, len, hash, NULL);
+	SHA1_CTX ctx;
+
+	SHA1Init(&ctx);
+	SHA1Update(&ctx, data, len);
+	SHA1Final(hash, &ctx);
 }
 
 int get_wii_key(const char *wiiname, const char *keyname, u8 *key, u32 len, int optional)
 {
-  char name[256];
-  if(wiiname==NULL)
-    snprintf(name, sizeof name, "default/%s", keyname);
-  else if (wiiname[0] == 0)
-    snprintf(name, sizeof name, "default/%s", keyname);
-  else
-    snprintf(name, sizeof name, "%s/%s", wiiname, keyname);
-  if(optional)
-    return get_key_optional(name, key, len);
-  else
-    get_key(name, key, len);
-  return 0;
+	char name[256];
+	if (wiiname == NULL)
+		snprintf(name, sizeof name, "default/%s", keyname);
+	else if (wiiname[0] == 0)
+		snprintf(name, sizeof name, "default/%s", keyname);
+	else
+		snprintf(name, sizeof name, "%s/%s", wiiname, keyname);
+	if (optional)
+		return get_key_optional(name, key, len);
+	else
+		get_key(name, key, len);
+	return 0;
 }
 
 void get_key(const char *name, u8 *key, u32 len)
 {
 	char path[256];
-	char *home;
+	const char *home;
 	FILE *fp;
 
-	home = getenv("HOME");
+	home = get_home_dir();
 	if (home == 0)
 		fatal("cannot find HOME");
 	snprintf(path, sizeof path, "%s/.wii/%s", home, name);
 
 	fp = fopen(path, "rb");
 	if (fp == 0)
-		fatal("cannot open %s", name);
+		fatal("cannot open %s", display_path(path));
 	if (fread(key, len, 1, fp) != 1)
 		fatal("error reading %s", name);
 	fclose(fp);
@@ -107,10 +176,10 @@ void get_key(const char *name, u8 *key, u32 len)
 int get_key_optional(const char *name, u8 *key, u32 len)
 {
 	char path[256];
-	char *home;
+	const char *home;
 	FILE *fp;
 
-	home = getenv("HOME");
+	home = get_home_dir();
 	if (home == 0)
 		return -1;
 	snprintf(path, sizeof path, "%s/.wii/%s", home, name);
@@ -121,23 +190,29 @@ int get_key_optional(const char *name, u8 *key, u32 len)
 	if (fread(key, len, 1, fp) != 1)
 		return -3;
 	fclose(fp);
-  return 0;
+	return 0;
 }
 
 void aes_cbc_dec(u8 *key, u8 *iv, u8 *in, u32 len, u8 *out)
 {
-	AES_KEY aes_key;
+	struct AES_ctx ctx;
 
-	AES_set_decrypt_key(key, 128, &aes_key);
-	AES_cbc_encrypt(in, out, len, &aes_key, iv, AES_DECRYPT);
+	AES_init_ctx_iv(&ctx, key, iv);
+	if (out != in)
+		memmove(out, in, len);
+	AES_CBC_decrypt_buffer(&ctx, out, len);
+	memcpy(iv, ctx.Iv, 16);
 }
 
 void aes_cbc_enc(u8 *key, u8 *iv, u8 *in, u32 len, u8 *out)
 {
-	AES_KEY aes_key;
+	struct AES_ctx ctx;
 
-	AES_set_encrypt_key(key, 128, &aes_key);
-	AES_cbc_encrypt(in, out, len, &aes_key, iv, AES_ENCRYPT);
+	AES_init_ctx_iv(&ctx, key, iv);
+	if (out != in)
+		memmove(out, in, len);
+	AES_CBC_encrypt_buffer(&ctx, out, len);
+	memcpy(iv, ctx.Iv, 16);
 }
 
 void decrypt_title_key(u8 *tik, u8 *title_key)
@@ -164,7 +239,8 @@ static u32 get_sig_len(u8 *sig)
 	u32 type;
 
 	type = be32(sig);
-	switch (type - 0x10000) {
+	switch (type - 0x10000)
+	{
 	case 0:
 		return 0x240;
 
@@ -184,7 +260,8 @@ static u32 get_sub_len(u8 *sub)
 	u32 type;
 
 	type = be32(sub + 0x40);
-	switch (type) {
+	switch (type)
+	{
 	case 0:
 		return 0x2c0;
 
@@ -209,14 +286,13 @@ int check_ec(u8 *ng, u8 *ap, u8 *sig, u8 *sig_hash)
 	ap_R = ap + 0x04;
 	ap_S = ap + 0x22;
 
-	SHA1(ap + 0x80, 0x100, ap_hash);
+	sha(ap + 0x80, 0x100, ap_hash);
 
 	ap_Q = ap + 0x0108;
 	sig_R = sig;
 	sig_S = sig + 30;
 
-	return check_ecdsa(ng_Q, ap_R, ap_S, ap_hash)
-	       && check_ecdsa(ap_Q, sig_R, sig_S, sig_hash);
+	return check_ecdsa(ng_Q, ap_R, ap_S, ap_hash) && check_ecdsa(ap_Q, sig_R, sig_S, sig_hash);
 }
 
 static int check_rsa(u8 *h, u8 *sig, u8 *key, u32 n)
@@ -224,25 +300,25 @@ static int check_rsa(u8 *h, u8 *sig, u8 *key, u32 n)
 	u8 correct[0x200];
 	u8 x[0x200];
 	static const u8 ber[16] = "\x00\x30\x21\x30\x09\x06\x05\x2b"
-	                          "\x0e\x03\x02\x1a\x05\x00\x04\x14";
+							  "\x0e\x03\x02\x1a\x05\x00\x04\x14";
 
-//fprintf(stderr, "n = %x\n", n);
-//fprintf(stderr, "key:\n");
-//hexdump(key, n);
-//fprintf(stderr, "sig:\n");
-//hexdump(sig, n);
+	//fprintf(stderr, "n = %x\n", n);
+	//fprintf(stderr, "key:\n");
+	//hexdump(key, n);
+	//fprintf(stderr, "sig:\n");
+	//hexdump(sig, n);
 
 	correct[0] = 0;
 	correct[1] = 1;
 	memset(correct + 2, 0xff, n - 38);
 	memcpy(correct + n - 36, ber, 16);
 	memcpy(correct + n - 20, h, 20);
-//fprintf(stderr, "correct is:\n");
-//hexdump(correct, n);
+	//fprintf(stderr, "correct is:\n");
+	//hexdump(correct, n);
 
 	bn_exp(x, sig, key, n, key + n, 4);
-//fprintf(stderr, "x is:\n");
-//hexdump(x, n);
+	//fprintf(stderr, "x is:\n");
+	//hexdump(x, n);
 
 	if (memcmp(correct, x, n) == 0)
 		return 0;
@@ -258,7 +334,8 @@ static int check_hash(u8 *h, u8 *sig, u8 *key)
 	if (type != be32(key + 0x40))
 		return -6;
 
-	switch (type) {
+	switch (type)
+	{
 	case 1:
 		return check_rsa(h, sig + 4, key + 0x88, 0x100);
 	}
@@ -279,12 +356,14 @@ static u8 *find_cert_in_chain(u8 *sub, u8 *cert, u32 cert_len)
 	child = (u8 *)strrchr(parent, '-');
 	if (child)
 		*child++ = 0;
-	else {
+	else
+	{
 		*parent = 0;
 		child = sub;
 	}
 
-	for (p = cert; p < cert + cert_len; p += sig_len + sub_len) {
+	for (p = cert; p < cert + cert_len; p += sig_len + sub_len)
+	{
 		sig_len = get_sig_len(p);
 		if (sig_len == 0)
 			return 0;
@@ -293,8 +372,7 @@ static u8 *find_cert_in_chain(u8 *sub, u8 *cert, u32 cert_len)
 		if (sub_len == 0)
 			return 0;
 
-		if (strcmp(parent, issuer) == 0
-		    && strcmp((const char *)child, issuer + 0x44) == 0)
+		if (strcmp(parent, issuer) == 0 && strcmp((const char *)child, issuer + 0x44) == 0)
 			return p;
 	}
 
@@ -321,9 +399,11 @@ int check_cert_chain(u8 *data, u32 data_len, u8 *cert, u32 cert_len)
 	if (sub_len == 0)
 		return -2;
 
-	for (;;) {
+	for (;;)
+	{
 		fprintf(stderr, ">>>>>> checking sig by %s...\n", sub);
-		if (strcmp((const char *)sub, "Root") == 0) {
+		if (strcmp((const char *)sub, "Root") == 0)
+		{
 			key = get_root_key();
 			sha(sub, sub_len, h);
 			if (be32(sig) != 0x10000)
@@ -367,16 +447,21 @@ void do_yaz0(u8 *in, u8 *out, u32 out_size)
 	bits = 0;
 	nbits = 0;
 	in += 0x10;
-	for (nout = 0; nout < out_size; ) {
-		if (nbits == 0) {
+	for (nout = 0; nout < out_size;)
+	{
+		if (nbits == 0)
+		{
 			bits = *in++;
 			nbits = 8;
 		}
 
-		if ((bits & 0x80) != 0) {
+		if ((bits & 0x80) != 0)
+		{
 			*out++ = *in++;
 			nout++;
-		} else {
+		}
+		else
+		{
 			n = *in++;
 			d = *in++;
 			d |= (n << 8) & 0xf00;
@@ -386,7 +471,8 @@ void do_yaz0(u8 *in, u8 *out, u32 out_size)
 			n += 2;
 			d++;
 
-			for (i = 0; i < n; i++) {
+			for (i = 0; i < n; i++)
+			{
 				*out = *(out - d);
 				out++;
 			}
@@ -431,9 +517,11 @@ void hexdump(u8 *x, u32 n)
 {
 	u32 i, j;
 
-	for (i = 0; i < n; i += 16) {
+	for (i = 0; i < n; i += 16)
+	{
 		fprintf(stderr, "%04x:", i);
-		for (j = 0; j < 16 && i + j < n; j++) {
+		for (j = 0; j < 16 && i + j < n; j++)
+		{
 			if ((j & 3) == 0)
 				fprintf(stderr, " ");
 			fprintf(stderr, "%02x", *x++);
@@ -458,9 +546,10 @@ void dump_tmd(u8 *tmd)
 
 	n = be16(tmd + 0x01de);
 	p = tmd + 0x01e4;
-	for (i = 0; i < n; i++) {
+	for (i = 0; i < n; i++)
+	{
 		printf("cid %08x  index %04x  type %04x  size %08llx\n",
-		       be32(p), be16(p + 4), be16(p + 6), be64(p + 8));
+			   be32(p), be16(p + 4), be16(p + 6), be64(p + 8));
 		p += 0x24;
 	}
 }

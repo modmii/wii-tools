@@ -9,10 +9,10 @@
  *  modify, merge, publish, distribute, sublicense, and/or sell copies
  *  of the Software, and to permit persons to whom the Software is
  *  furnished to do so, subject to the following conditions:
- *  
+ *
  *  The above copyright notice and this permission notice shall be
  *  included in all copies or substantial portions of the Software.
- *  
+ *
  *  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
  *  EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
  *  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
@@ -27,43 +27,45 @@
 #define MY_GETOPT_H_INCLUDED
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
-/* reset argument parser to start-up values */
-extern int my_getopt_reset(void);
+	/* reset argument parser to start-up values */
+	extern int my_getopt_reset(void);
 
-/* UNIX-style short-argument parser */
-extern int my_getopt(int argc, char * argv[], const char *opts);
+	/* UNIX-style short-argument parser */
+	extern int my_getopt(int argc, char *argv[], const char *opts);
 
-extern int my_optind, my_opterr, my_optopt;
-extern char *my_optarg;
+	extern int my_optind, my_opterr, my_optopt;
+	extern char *my_optarg;
 
-struct option {
-  const char *name;
-  int has_arg;
-  int *flag;
-  int val;
-};
+	struct option
+	{
+		const char *name;
+		int has_arg;
+		int *flag;
+		int val;
+	};
 
-/* human-readable values for has_arg */
-#undef no_argument
-#define no_argument 0
-#undef required_argument
-#define required_argument 1
-#undef optional_argument
-#define optional_argument 2
+	/* human-readable values for has_arg */
+	#undef no_argument
+	#define no_argument 0
+	#undef required_argument
+	#define required_argument 1
+	#undef optional_argument
+	#define optional_argument 2
 
-/* GNU-style long-argument parsers */
-extern int my_getopt_long(int argc, char * argv[], const char *shortopts,
-                       const struct option *longopts, int *longind);
+	/* GNU-style long-argument parsers */
+	extern int my_getopt_long(int argc, char *argv[], const char *shortopts,
+							  const struct option *longopts, int *longind);
 
-extern int my_getopt_long_only(int argc, char * argv[], const char *shortopts,
-                            const struct option *longopts, int *longind);
+	extern int my_getopt_long_only(int argc, char *argv[], const char *shortopts,
+								   const struct option *longopts, int *longind);
 
-extern int _my_getopt_internal(int argc, char * argv[], const char *shortopts,
-                            const struct option *longopts, int *longind,
-                            int long_only);
+	extern int _my_getopt_internal(int argc, char *argv[], const char *shortopts,
+								   const struct option *longopts, int *longind,
+								   int long_only);
 
 #ifdef __cplusplus
 }

@@ -31,25 +31,27 @@ static u8 *get_wad(u32 len)
 	return p;
 }
 
-//static void do_backup_header(void)
-//{
-//	u8 header[0x80];
-//
-//	fread(header, 1, sizeof header, fp);
-//
-//	if (be32(header + 4) != 0x426b0001)
-//		ERROR("no Bk header");
-//	if (be32(header) != 0x70)
-//		ERROR("wrong Bk header size");
-//
-//	fprintf(stderr, "NG id: %08x\n", be32(header + 8));
-//
-//	n_files = be32(header + 0x0c);
-//	files_size = be32(header + 0x10);
-//	total_size = be32(header + 0x1c);
-//
-//	fprintf(stderr, "%d files\n", n_files);
-//}
+/*
+static void do_backup_header(void)
+{
+	u8 header[0x80];
+
+	fread(header, 1, sizeof header, fp);
+
+	if (be32(header + 4) != 0x426b0001)
+		ERROR("no Bk header");
+	if (be32(header) != 0x70)
+		ERROR("wrong Bk header size");
+
+	fprintf(stderr, "NG id: %08x\n", be32(header + 8));
+
+	n_files = be32(header + 0x0c);
+	files_size = be32(header + 0x10);
+	total_size = be32(header + 0x1c);
+
+	fprintf(stderr, "%d files\n", n_files);
+}
+*/
 
 static void do_app_file(u8 *app, u32 app_len, u8 *tik, u8 *tmd)
 {
@@ -69,26 +71,27 @@ static void do_app_file(u8 *app, u32 app_len, u8 *tik, u8 *tmd)
 	decrypt_title_key(tik, title_key);
 
 	sprintf(name, "%016llx", be64(tmd + 0x018c));
-	if (mkdir(name))
+	if (make_dir(name))
 		fatal("mkdir %s", name);
 	if (chdir(name))
 		fatal("chdir %s", name);
 
 	num_contents = be16(tmd + 0x01de);
 	p = app;
-  q = app + app_len;
+	q = app + app_len;
 
-	for (i = 0; i < num_contents; i++) {
-		cid = be32(tmd + 0x01e4 + 0x24*i);
-		index = be16(tmd + 0x01e8 + 0x24*i);
-		type = be16(tmd + 0x01ea + 0x24*i);
-		len = be64(tmd + 0x01ec + 0x24*i);
+	for (i = 0; i < num_contents; i++)
+	{
+		cid = be32(tmd + 0x01e4 + 0x24 * i);
+		index = be16(tmd + 0x01e8 + 0x24 * i);
+		type = be16(tmd + 0x01ea + 0x24 * i);
+		len = be64(tmd + 0x01ec + 0x24 * i);
 		rounded_len = round_up(len, 0x40);
 		fprintf(stderr, "--- cid=%08x index=%04x type=%04x len=%08x\n",
-		        cid, index, type, len);
+				cid, index, type, len);
 
 		memset(iv, 0, sizeof iv);
-		memcpy(iv, tmd + 0x01e8 + 0x24*i, 2);
+		memcpy(iv, tmd + 0x01e8 + 0x24 * i, 2);
 		aes_cbc_dec(title_key, iv, p, rounded_len, p);
 
 		sprintf(name, "%08x.app", index);
@@ -100,14 +103,16 @@ static void do_app_file(u8 *app, u32 app_len, u8 *tik, u8 *tmd)
 		fclose(fp);
 
 		p += rounded_len;
-    if(p > q)
-      fatal("app_len failure");
+		if (p > q)
+			fatal("app_len failure");
 	}
 
 	if (chdir(".."))
 		fatal("chdir ..");
 }
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-but-set-variable"
 static void do_install_wad(u8 *header)
 {
 	u32 header_len;
@@ -128,7 +133,7 @@ static void do_install_wad(u8 *header)
 		fatal("bad install header length (%x)", header_len);
 
 	cert_len = be32(header + 8);
-	// 0 = be32(header + 0x0c);
+	//0 = be32(header + 0x0c);
 	tik_len = be32(header + 0x10);
 	tmd_len = be32(header + 0x14);
 	app_len = be32(header + 0x18);
@@ -157,6 +162,7 @@ static void do_install_wad(u8 *header)
 
 	do_app_file(app, app_len, tik, tmd);
 }
+#pragma GCC diagnostic pop
 
 static void do_wad(void)
 {
@@ -164,7 +170,8 @@ static void do_wad(void)
 	u32 header_len;
 	u32 header_type;
 
-	if (fread(header, 0x40, 1, fp) != 1) {
+	if (fread(header, 0x40, 1, fp) != 1)
+	{
 		if (!feof(fp))
 			fatal("reading wad header");
 		else
@@ -176,11 +183,12 @@ static void do_wad(void)
 	if (header_len >= 0x40)
 		if (fread(header + 0x40, 0x40, 1, fp) != 1)
 			fatal("reading wad header (2)");
-fprintf(stderr, "wad header:\n");
-hexdump(header, header_len);
+	fprintf(stderr, "wad header:\n");
+	hexdump(header, header_len);
 
 	header_type = be32(header + 4);
-	switch (header_type) {
+	switch (header_type)
+	{
 	case 0x49730000:
 		do_install_wad(header);
 		break;
@@ -194,15 +202,15 @@ hexdump(header, header_len);
 
 int main(int argc, char **argv)
 {
-  if(argc<2)
-  {
-    fprintf(stderr,"Use like this: %s <wad file>\n",argv[0]);
-    return 1;
-  }
-  
+	if (argc < 2)
+	{
+		fprintf(stderr, "Usage: %s <wad file>\n", program_name(argv[0]));
+		return 1;
+	}
+
 	fp = fopen(argv[1], "rb");
-  if(fp==NULL)
-    fatal("Could not open file %s",argv[1]);
+	if (fp == NULL)
+		fatal("Could not open file %s", argv[1]);
 	while (!feof(fp))
 		do_wad();
 

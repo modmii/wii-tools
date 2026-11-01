@@ -21,15 +21,20 @@ void wbe32(u8 *p, u32 x);
 void wbe64(u8 *p, u64 x);
 
 //#define round_down(x,n) ((x) & -(n))
-#define round_up(x,n) (-(-(x) & -(n)))
+#define round_up(x, n) (-(-(x) & -(n)))
 
 // bignum
 int bn_compare(u8 *a, u8 *b, u32 n);
 void bn_sub_modulus(u8 *a, u8 *N, u32 n);
 void bn_add(u8 *d, u8 *a, u8 *b, u8 *N, u32 n);
 void bn_mul(u8 *d, u8 *a, u8 *b, u8 *N, u32 n);
-void bn_inv(u8 *d, u8 *a, u8 *N, u32 n);	// only for prime N
+void bn_inv(u8 *d, u8 *a, u8 *N, u32 n); // only for prime N
 void bn_exp(u8 *d, u8 *a, u8 *N, u32 n, u8 *e, u32 en);
+
+// filesystem
+int make_dir(const char *path);
+const char *display_path(const char *path);
+const char *program_name(const char *path);
 
 // crypto
 void md5(u8 *data, u32 len, u8 *hash);

@@ -18,6 +18,7 @@ static u8 sd_iv[16];
 static u8 md5_blanker[16];
 
 static FILE *fp;
+static FILE *perms_fp;
 static u32 n_files;
 static u32 files_size;
 static u32 total_size;
@@ -35,7 +36,8 @@ static void output_image(u8 *data, u32 w, u32 h, const char *name)
 	fprintf(fp, "P6 %d %d 255\n", w, h);
 
 	for (y = 0; y < h; y++)
-		for (x = 0; x < w; x++) {
+		for (x = 0; x < w; x++)
+		{
 			u8 pix[3];
 			u16 raw;
 			u32 x0, x1, y0, y1, off;
@@ -46,16 +48,19 @@ static void output_image(u8 *data, u32 w, u32 h, const char *name)
 			y1 = y >> 2;
 			off = x0 + 4 * y0 + 16 * x1 + 4 * w * y1;
 
-			raw = be16(data + 2*off);
+			raw = be16(data + 2 * off);
 
 			// RGB5A3
-			if (raw & 0x8000) {
+			if (raw & 0x8000)
+			{
 				pix[0] = (raw >> 7) & 0xf8;
 				pix[1] = (raw >> 2) & 0xf8;
 				pix[2] = (raw << 3) & 0xf8;
-			} else {
+			}
+			else
+			{
 				pix[0] = (raw >> 4) & 0xf0;
-				pix[1] =  raw       & 0xf0;
+				pix[1] = raw & 0xf0;
 				pix[2] = (raw << 4) & 0xf0;
 			}
 
@@ -89,15 +94,19 @@ static void do_file_header(void)
 		ERROR("MD5 mismatch");
 
 	header_size = be32(header + 8);
-	if (header_size < 0x72a0 || header_size > 0xf0a0
-	    || (header_size - 0x60a0) % 0x1200 != 0)
+	if (header_size < 0x72a0 || header_size > 0xf0a0 || (header_size - 0x60a0) % 0x1200 != 0)
 		ERROR("bad file header size");
 
 	snprintf(dir, sizeof dir, "%016llx", be64(header));
-	if (mkdir(dir, 0777))
+	if (make_dir(dir))
 		fatal("mkdir %s", dir);
 	if (chdir(dir))
 		fatal("chdir %s", dir);
+
+	perms_fp = fopen("###perms###.txt", "w");
+	if (!perms_fp)
+		fatal("open ###perms###.txt");
+	fprintf(perms_fp, ". %02x\n", header[0x0c]);
 
 	out = fopen("###title###", "wb");
 	if (!out)
@@ -110,9 +119,10 @@ static void do_file_header(void)
 	if (header_size == 0x72a0)
 		output_image(header + 0x60c0, 48, 48, "###icon###.ppm");
 	else
-		for (i = 0; 0x1200*i + 0x60c0 < header_size; i++) {
+		for (i = 0; 0x1200 * i + 0x60c0 < header_size; i++)
+		{
 			snprintf(name, sizeof name, "###icon%d###.ppm", i);
-			output_image(header + 0x60c0 + 0x1200*i, 48, 48, name);
+			output_image(header + 0x60c0 + 0x1200 * i, 48, 48, name);
 		}
 }
 
@@ -143,7 +153,8 @@ static mode_t perm_to_mode(u8 perm)
 	u32 i;
 
 	mode = 0;
-	for (i = 0; i < 3; i++) {
+	for (i = 0; i < 3; i++)
+	{
 		mode <<= 3;
 		if (perm & 0x20)
 			mode |= 3;
@@ -176,13 +187,16 @@ static void do_file(void)
 	perm = header[8];
 	attr = header[9];
 	type = header[10];
-	name = header + 11;
+	name = (char *)(header + 11);
 
 	fprintf(stderr, "file: size=%08x perm=%02x attr=%02x type=%02x name=%s\n", size, perm, attr, type, name);
 
+	fprintf(perms_fp, "%s %02x\n", name, perm);
+
 	mode = perm_to_mode(perm);
 
-	switch (type) {
+	switch (type)
+	{
 	case 1:
 		rounded_size = (size + 63) & ~63;
 		data = malloc(rounded_size);
@@ -206,7 +220,7 @@ static void do_file(void)
 		break;
 
 	case 2:
-		if (mkdir(name, 0777))
+		if (make_dir(name))
 			fatal("mkdir %s", name);
 		break;
 
@@ -256,8 +270,9 @@ int main(int argc, char **argv)
 	u32 i;
 	u32 mode;
 
-	if (argc != 2) {
-		fprintf(stderr, "Usage: %s <data.bin>\n", argv[0]);
+	if (argc != 2)
+	{
+		fprintf(stderr, "Usage: %s <data.bin>\n", program_name(argv[0]));
 		return 1;
 	}
 
@@ -278,6 +293,7 @@ int main(int argc, char **argv)
 	mode = perm_to_mode(header[0x0c]);
 	if (chmod(".", mode))
 		fatal("chmod .");
+	fclose(perms_fp);
 	if (chdir(".."))
 		fatal("chdir ..");
 

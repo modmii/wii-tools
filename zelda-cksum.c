@@ -29,11 +29,11 @@ static void save_checksum(u8 *x)
 
 	slot_checksum(x + 8);
 	slot_checksum(x + 8 + 0x0a94);
-	slot_checksum(x + 8 + 2*0x0a94);
+	slot_checksum(x + 8 + 2 * 0x0a94);
 
 	sum = 0;
 	for (i = 0; i < 0x0ffe; i++)
-		sum += be16(x + 2*i);
+		sum += be16(x + 2 * i);
 	nsum = -(sum + 0x0ffe);
 
 	wbe16(x + 0x1ffc, sum);
@@ -44,8 +44,9 @@ int main(int argc, char **argv)
 {
 	FILE *fp;
 
-	if (argc != 2) {
-		fprintf(stderr, "Usage: %s <zeldaTp.dat>\n", argv[0]);
+	if (argc != 2)
+	{
+		fprintf(stderr, "Usage: %s <zeldaTp.dat>\n", program_name(argv[0]));
 		return 1;
 	}
 

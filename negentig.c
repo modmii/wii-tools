@@ -76,32 +76,37 @@ static void partition_read_block(u64 blockno, u8 *block)
 	b3 = blockno >> 6;
 
 	// check H0s
-	for (i = 0; i < 31; i++) {
-		sha(block + 0x400*i, 0x400, h);
-		if (memcmp(h0 + 20*i, h, 20)) {
+	for (i = 0; i < 31; i++)
+	{
+		sha(block + 0x400 * i, 0x400, h);
+		if (memcmp(h0 + 20 * i, h, 20))
+		{
 			fprintf(stderr, "H0 mismatch for %llx.%02x\n",
-			        blockno, i);
+					blockno, i);
 			errors |= 1;
 		}
 	}
 
 	// check H1
 	sha(h0, 620, h);
-	if (memcmp(h1 + 20*b1, h, 20)) {
+	if (memcmp(h1 + 20 * b1, h, 20))
+	{
 		fprintf(stderr, "H1 mismatch for %llx\n", blockno);
 		errors |= 2;
 	}
 
 	// check H2
 	sha(h1, 160, h);
-	if (memcmp(h2 + 20*b2, h, 20)) {
+	if (memcmp(h2 + 20 * b2, h, 20))
+	{
 		fprintf(stderr, "H2 mismatch for %llx\n", blockno);
 		errors |= 4;
 	}
 
 	// check H3
 	sha(h2, 160, h);
-	if (memcmp(h3 + 20*b3, h, 20)) {
+	if (memcmp(h3 + 20 * b3, h, 20))
+	{
 		fprintf(stderr, "H3 mismatch for %llx\n", blockno);
 		errors |= 8;
 	}
@@ -115,17 +120,19 @@ static void partition_read(u64 offset, u8 *data, u32 len)
 
 	if (just_a_partition)
 		disc_read(offset, data, len);
-	else while(len) {
-		offset_in_block = offset % 0x7c00;
-		len_in_block = 0x7c00 - offset_in_block;
-		if (len_in_block > len)
-			len_in_block = len;
-		partition_read_block(offset / 0x7c00, block);
-		memcpy(data, block + offset_in_block, len_in_block);
-		data += len_in_block;
-		offset += len_in_block;
-		len -= len_in_block;
-	}
+	else
+		while (len)
+		{
+			offset_in_block = offset % 0x7c00;
+			len_in_block = 0x7c00 - offset_in_block;
+			if (len_in_block > len)
+				len_in_block = len;
+			partition_read_block(offset / 0x7c00, block);
+			memcpy(data, block + offset_in_block, len_in_block);
+			data += len_in_block;
+			offset += len_in_block;
+			len -= len_in_block;
+		}
 }
 
 static void spinner(u64 x, u64 max)
@@ -137,12 +144,14 @@ static void spinner(u64 x, u64 max)
 	double percent;
 	u32 h, m, s;
 
-	if (x == 0) {
+	if (x == 0)
+	{
 		start_time = time(0);
 		expected_total = 300;
 	}
 
-	if (x == max) {
+	if (x == max)
+	{
 		fprintf(stderr, "Done.                    \n");
 		return;
 	}
@@ -163,7 +172,7 @@ static void spinner(u64 x, u64 max)
 	percent = 100.0 * x / max;
 
 	fprintf(stderr, "%5.2f%% (%c) ETA: %d:%02d:%02d  \r",
-		percent, "/|\\-"[(spin++ / 64) % 4], h, m, s);
+			percent, "/|\\-"[(spin++ / 64) % 4], h, m, s);
 	fflush(stderr);
 }
 
@@ -184,7 +193,8 @@ static void do_data(u64 size)
 	fprintf(stderr, "\nDumping partition contents...\n");
 	offset = 0;
 	remaining_size = size;
-	while (remaining_size) {
+	while (remaining_size)
+	{
 		spinner(offset, size);
 
 		block_size = 0x7c00;
@@ -213,7 +223,8 @@ static void copy_file(const char *name, u64 offset, u64 size)
 	if (fp == 0)
 		fatal("cannot open output file");
 
-	while (size) {
+	while (size)
+	{
 		block_size = sizeof data;
 		if (block_size > size)
 			block_size = size;
@@ -234,7 +245,8 @@ static void do_fst_file(const char *name, u64 offset, u64 size)
 	FILE *fp;
 	u8 *data;
 
-	if (size > max_size_to_auto_analyse) {
+	if (size > max_size_to_auto_analyse)
+	{
 		copy_file(name, offset, size);
 
 		return;
@@ -245,7 +257,8 @@ static void do_fst_file(const char *name, u64 offset, u64 size)
 		fatal("malloc");
 	partition_read(offset, data, size);
 
-	if (uncompress_yaz0 && size >= 8 && memcmp(data, "Yaz0", 4) == 0) {
+	if (uncompress_yaz0 && size >= 8 && memcmp(data, "Yaz0", 4) == 0)
+	{
 		u8 *dec;
 		u32 dec_size;
 
@@ -263,7 +276,8 @@ static void do_fst_file(const char *name, u64 offset, u64 size)
 		size = dec_size;
 	}
 
-	if (unpack_rarc && size >= 8 && memcmp(data, "RARC", 4) == 0) {
+	if (unpack_rarc && size >= 8 && memcmp(data, "RARC", 4) == 0)
+	{
 		fprintf(stderr, " [RARC]");
 	}
 
@@ -285,27 +299,30 @@ static u32 do_fst(u8 *fst, const char *names, u32 i, char *indent, int is_last)
 	u32 parent;
 	u32 j;
 
-	name = names + (be32(fst + 12*i) & 0x00ffffff);
-	size = be32(fst + 12*i + 8);
+	name = names + (be32(fst + 12 * i) & 0x00ffffff);
+	size = be32(fst + 12 * i + 8);
 
-	if (i == 0) {
+	if (i == 0)
+	{
 		fprintf(stderr, "/\n");
 
-		for (j = 1; j < size; )
+		for (j = 1; j < size;)
 			j = do_fst(fst, names, j, indent, (j == size - 1));
 
 		return size;
 	}
 
-	if (fst[12*i]) {
-		parent = be32(fst + 12*i + 4);
-		is_last = (be32(fst + 12*parent + 8) == size);
+	if (fst[12 * i])
+	{
+		parent = be32(fst + 12 * i + 4);
+		is_last = (be32(fst + 12 * parent + 8) == size);
 	}
 
 	fprintf(stderr, "%s%c-- %s", indent, "|+"[is_last], name);
 
-	if (fst[12*i]) {
-		if (mkdir(name, 0777))
+	if (fst[12 * i])
+	{
+		if (make_dir(name))
 			fatal("mkdir");
 		if (chdir(name))
 			fatal("chdir");
@@ -317,7 +334,7 @@ static u32 do_fst(u8 *fst, const char *names, u32 i, char *indent, int is_last)
 		else
 			strcat(indent, "|   ");
 
-		for (j = i + 1; j < size; )
+		for (j = i + 1; j < size;)
 			j = do_fst(fst, names, j, indent, (j == size - 1));
 
 		indent[strlen(indent) - 4] = 0;
@@ -326,8 +343,10 @@ static u32 do_fst(u8 *fst, const char *names, u32 i, char *indent, int is_last)
 			fatal("chdir up");
 
 		return size;
-	} else {
-		offset = be34(fst + 12*i + 4);
+	}
+	else
+	{
+		offset = be34(fst + 12 * i + 4);
 		do_fst_file(name, offset, size);
 
 		fprintf(stderr, "\n");
@@ -371,7 +390,7 @@ static void do_files(void)
 
 	copy_file("###apl###", apl_offset, apl_size);
 	copy_file("###dol###", dol_offset, fst_offset - dol_offset);
-		// XXX: read the header for getting the size
+	// XXX: read the header for getting the size
 
 	fst = malloc(fst_size);
 	if (fst == 0)
@@ -383,7 +402,7 @@ static void do_files(void)
 
 	indent[0] = 0;
 	if (n_files > 1)
-		do_fst(fst, (char *)fst + 12*n_files, 0, indent, 0);
+		do_fst(fst, (char *)fst + 12 * n_files, 0, indent, 0);
 
 	free(fst);
 }
@@ -437,12 +456,14 @@ static void do_partition(void)
 	partition_raw_read(cert_offset, cert, cert_size);
 
 	ret = check_cert_chain(tik, sizeof tik, cert, cert_size);
-	if (ret) {
+	if (ret)
+	{
 		fprintf(stderr, "ticket cert failure (%d)\n", ret);
 		errors |= 0x20;
 	}
 	ret = check_cert_chain(tmd, tmd_size, cert, cert_size);
-	if (ret) {
+	if (ret)
+	{
 		fprintf(stderr, "tmd cert failure (%d)\n", ret);
 		errors |= 0x40;
 	}
@@ -452,7 +473,8 @@ static void do_partition(void)
 	partition_raw_read(h3_offset, h3, 0x18000);
 
 	sha(h3, 0x18000, h);
-	if (memcmp(tmd + 0x1f4, h, 20)) {
+	if (memcmp(tmd + 0x1f4, h, 20))
+	{
 		fprintf(stderr, "H4 mismatch\n");
 		errors |= 0x10;
 	}
@@ -462,7 +484,7 @@ static void do_partition(void)
 
 	snprintf(dirname, sizeof dirname, "%016llx", title_id);
 
-	if (mkdir(dirname, 0777))
+	if (make_dir(dirname))
 		fatal("mkdir partition");
 	if (chdir(dirname))
 		fatal("chdir partition");
@@ -500,9 +522,10 @@ static void do_disc(void)
 	fprintf(stderr, "%d partitions:\n", n_partitions);
 	for (i = 0; i < n_partitions; i++)
 		fprintf(stderr, "\tpartition #%d @ %09llx\n", i,
-		        partition_offset[i]);
+				partition_offset[i]);
 
-	for (i = 0; i < n_partitions; i++) {
+	for (i = 0; i < n_partitions; i++)
+	{
 		fprintf(stderr, "\nDoing partition %d...\n", i);
 		fprintf(stderr, "--------------------------------\n");
 
@@ -515,8 +538,9 @@ static void do_disc(void)
 
 int main(int argc, char **argv)
 {
-	if (argc != 2) {
-		fprintf(stderr, "Usage: %s <disc file>\n", argv[0]);
+	if (argc != 2)
+	{
+		fprintf(stderr, "Usage: %s <disc file>\n", program_name(argv[0]));
 		return 1;
 	}
 

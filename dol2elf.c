@@ -8,7 +8,8 @@
 
 #include "tools.h"
 
-struct section {
+struct section
+{
 	u32 addr;
 	u32 size;
 	u32 offset;
@@ -38,10 +39,11 @@ static void dol2elf(char *inname, char *outname)
 	elf_offset = 0x1000;
 
 	// 7 text, 11 data
-	for (i = 0; i < 18; i++) {
-		section[i].offset = be32(dolheader + 4*i);
-		section[i].addr = be32(dolheader + 0x48 + 4*i);
-		section[i].size = be32(dolheader + 0x90 + 4*i);
+	for (i = 0; i < 18; i++)
+	{
+		section[i].offset = be32(dolheader + 4 * i);
+		section[i].addr = be32(dolheader + 0x48 + 4 * i);
+		section[i].size = be32(dolheader + 0x90 + 4 * i);
 		section[i].elf_offset = elf_offset;
 		elf_offset += -(-section[i].size & -0x100);
 	}
@@ -56,32 +58,35 @@ static void dol2elf(char *inname, char *outname)
 
 	n_text = 0;
 	for (i = 0; i < 7; i++)
-		if (section[i].size) {
-			sprintf(strings + str_offset, ".text.%d", n_text);
+		if (section[i].size)
+		{
+			sprintf((char *)(strings + str_offset), ".text.%d", n_text);
 			section[i].str_offset = str_offset;
 			str_offset += 8;
 			n_text++;
 		}
 
 	n_data = 0;
-	for ( ; i < 18; i++)
-		if (section[i].size) {
-			sprintf(strings + str_offset, ".data.%d", n_data);
+	for (; i < 18; i++)
+		if (section[i].size)
+		{
+			sprintf((char *)(strings + str_offset), ".data.%d", n_data);
 			section[i].str_offset = str_offset;
 			str_offset += i < 16 ? 8 : 9;
 			n_data++;
 		}
 
 	n_total = n_text + n_data;
-	if (section[18].size) {
-		sprintf(strings + str_offset, ".bss");
+	if (section[18].size)
+	{
+		sprintf((char *)(strings + str_offset), ".bss");
 		section[i].str_offset = str_offset;
 		str_offset += 5;
 		n_total++;
 	}
 
 	printf("%d text sections, %d data sections, %d total (includes bss)\n",
-	       n_text, n_data, n_total);
+		   n_text, n_data, n_total);
 	printf("entry point = %08x\n", entry);
 
 	memset(elfheader, 0, sizeof elfheader);
@@ -109,7 +114,8 @@ static void dol2elf(char *inname, char *outname)
 
 	p = segheader;
 	for (i = 0; i < 19; i++)
-		if (section[i].size) {
+		if (section[i].size)
+		{
 			wbe32(p + 0x00, 1);
 			wbe32(p + 0x04, section[i].elf_offset);
 			wbe32(p + 0x08, section[i].addr);
@@ -135,7 +141,8 @@ static void dol2elf(char *inname, char *outname)
 	p += 0x28;
 
 	for (i = 0; i < 19; i++)
-		if (section[i].size) {
+		if (section[i].size)
+		{
 			wbe32(p + 0x00, section[i].str_offset);
 			wbe32(p + 0x04, i == 18 ? 8 : 1);
 			wbe32(p + 0x08, i < 7 ? 6 : 3);
@@ -156,7 +163,8 @@ static void dol2elf(char *inname, char *outname)
 	fwrite(strings, 1, sizeof strings, out);
 
 	for (i = 0; i < 19; i++)
-		if (section[i].size) {
+		if (section[i].size)
+		{
 			p = malloc(section[i].size);
 			fseek(in, section[i].offset, SEEK_SET);
 			fread(p, 1, section[i].size, in);
@@ -171,8 +179,9 @@ static void dol2elf(char *inname, char *outname)
 
 int main(int argc, char **argv)
 {
-	if (argc != 3) {
-		fprintf(stderr, "Usage: %s <dol> <elf>\n", argv[0]);
+	if (argc != 3)
+	{
+		fprintf(stderr, "Usage: %s <dol> <elf>\n", program_name(argv[0]));
 		exit(1);
 	}
 
